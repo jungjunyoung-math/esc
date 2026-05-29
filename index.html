@@ -1,0 +1,1494 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESC AI 학교 에너지 통합 관리 시스템</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root {
+    --primary:#1D9E75;--primary-dark:#0F6E56;--primary-bg:#E1F5EE;
+    --bg:#f0f2f5;--surface:#fff;--border:#dce1e6;--radius:12px;
+    --text:#1a1a1a;--sub:#555;--log-bg:#1a1e2e;--log-text:#a9dc76;
+    --red:#e74c3c;--red-bg:#fdf0ef;--amber:#f39c12;--amber-bg:#FFF4E6;
+    --blue:#3498db;--blue-bg:#EBF5FB;--purple:#8e44ad;--purple-bg:#F5EEF8;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Pretendard','Noto Sans KR',sans-serif;user-select:none;}
+body{background:var(--bg);color:var(--text);font-size:14px;line-height:1.5;transition: background 0.3s, color 0.3s;}
+
+
+
+
+/* === 🌟 글로벌 시각 효과 (Visual FX 켜짐 상태) 🌟 === */
+body.visuals-on .metric-card { box-shadow: 0 6px 20px rgba(0,0,0,0.06); border-color: transparent; }
+body.visuals-on .card { box-shadow: 0 8px 24px rgba(0,0,0,0.04); border-color: transparent; }
+body.visuals-on .ai-badge { animation: pulsePrimary 2s infinite; box-shadow: 0 4px 10px rgba(29, 158, 117, 0.4); }
+body.visuals-on .dnode { transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); border-width: 0px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+body.visuals-on .dnode:hover { transform: translateY(-3px); box-shadow: 0 8px 16px rgba(0,0,0,0.1); }
+
+
+
+
+body.visuals-on .dnode.on { box-shadow: 0 0 12px rgba(93, 202, 165, 0.4); background: linear-gradient(145deg, #E1F5EE, #c9f0e1); }
+body.visuals-on .dnode.warn { box-shadow: 0 0 12px rgba(243, 156, 18, 0.4); background: linear-gradient(145deg, #FFF4E6, #ffe6c2); }
+body.visuals-on .dnode.cutoff { box-shadow: 0 0 10px rgba(255, 193, 7, 0.4); }
+body.visuals-on .dnode.mov { box-shadow: 0 0 15px rgba(217, 72, 15, 0.2); border: 2px solid #FFC078; }
+body.visuals-on .dnode.manual-override { box-shadow: 0 0 15px rgba(142, 68, 173, 0.3); background: linear-gradient(145deg, #F5EEF8, #e8d8f0); border: 2px solid #B197FC; }
+
+
+
+
+@keyframes pulsePrimary {
+  0% { box-shadow: 0 0 0 0 rgba(29, 158, 117, 0.5); }
+  70% { box-shadow: 0 0 0 6px rgba(29, 158, 117, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(29, 158, 117, 0); }
+}
+@keyframes pulseRed {
+  0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+  70% { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+}
+
+
+
+
+/* === 레이아웃 및 기본 UI === */
+.app{max-width:1280px;margin:0 auto;padding:16px 20px;}
+.top-bar{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;background:var(--surface);padding:11px 20px;border-radius:var(--radius);border:1px solid var(--border);flex-wrap:wrap;gap:8px;position:relative;z-index:100;}
+.brand{display:flex;align-items:center;gap:10px;}
+.ai-badge{background:linear-gradient(135deg,var(--primary),#20b2aa);color:#fff;font-size:11px;font-weight:800;padding:4px 12px;border-radius:20px;letter-spacing:.5px;white-space:nowrap;}
+.top-title{font-size:17px;font-weight:800;letter-spacing:-.5px;}
+
+
+
+
+.peak-alert { display:none; background:linear-gradient(135deg, var(--red), #c0392b); color:white; font-size:11px; padding:4px 12px; border-radius:20px; font-weight:800; align-items:center; gap:4px; animation:pulseRed 1s infinite; margin-left:10px; }
+
+
+
+
+.top-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn-g{padding:5px 12px;font-size:11px;font-weight:600;border-radius:6px;border:1px solid var(--border);background:#f8f9fa;cursor:pointer;transition:.2s;white-space:nowrap;}
+.btn-g:hover{background:#e9ecef;}
+.btn-dl{border-color:var(--primary);color:var(--primary);background:var(--primary-bg);}
+.btn-rst{border-color:var(--red);color:var(--red);}
+.notif-btn-wrap{position:relative;}
+.notif-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--border);background:var(--surface);cursor:pointer;font-size:17px;display:flex;align-items:center;justify-content:center;transition:.2s;position:relative;}
+.notif-btn:hover{background:var(--bg);}
+.notif-badge{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font-size:9px;font-weight:800;min-width:16px;height:16px;border-radius:8px;display:flex;align-items:center;justify-content:center;padding:0 3px;display:none;}
+.notif-badge.show{display:flex;}
+.notif-panel{position:fixed;top:62px;right:16px;width:340px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 8px 30px rgba(0,0,0,.14);z-index:500;display:none;max-height:480px;overflow:hidden;flex-direction:column;}
+.notif-panel.open{display:flex;}
+.notif-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+.notif-hdr-title{font-size:13px;font-weight:800;}
+.notif-clear{font-size:11px;color:var(--primary);cursor:pointer;font-weight:600;}
+.notif-list{overflow-y:auto;flex:1;}
+.notif-item{padding:10px 16px;border-bottom:1px solid #f5f5f5;display:flex;gap:10px;align-items:flex-start;cursor:default;transition:background .1s;}
+.notif-item:hover{background:#fafafa;}
+.notif-item.unread{background:#f8fffe;}
+.notif-icon{font-size:18px;flex-shrink:0;margin-top:1px;}
+.notif-body{flex:1;}
+.notif-msg{font-size:12px;color:var(--text);line-height:1.4;}
+.notif-time{font-size:10px;color:#aaa;margin-top:2px;}
+.notif-dot{width:7px;height:7px;border-radius:50%;background:var(--primary);flex-shrink:0;margin-top:5px;}
+.notif-empty{padding:28px;text-align:center;color:#bbb;font-size:12px;}
+
+
+
+
+.sim-box{background:#2c3e50;color:#fff;padding:7px 14px;border-radius:8px;text-align:center; box-shadow:inset 0 2px 4px rgba(0,0,0,0.3);}
+.sim-label{font-size:9px;color:#95a5a6;letter-spacing:1px;}
+.sim-time{font-size:16px;font-weight:700;letter-spacing:1px;color:#f1c40f;}
+.sim-period{font-size:10px;color:#aaa;margin-top:1px;}
+.weather-box{display:flex;flex-direction:column;align-items:flex-end;border-left:2px solid var(--border);padding-left:10px;}
+.weather-lbl{font-size:10px;color:var(--sub);font-weight:600;}
+.weather-val{font-size:12px;font-weight:700;}
+.weather-lux{font-size:10px;color:var(--sub);}
+.syslog{background:var(--log-bg);border-radius:10px;padding:9px 14px;height:90px;overflow-y:auto;margin-bottom:12px;border:1px solid #000;box-shadow:inset 0 2px 10px rgba(0,0,0,.6);}
+.syslog-ttl{color:#555;font-size:9px;text-transform:uppercase;letter-spacing:1.5px;border-bottom:1px solid #2a2a3e;padding-bottom:3px;margin-bottom:4px;}
+.log-item{margin-bottom:2px;font-family:'Courier New',monospace;font-size:11px;}
+.lt{color:#f39c12;margin-right:5px;}
+.li{color:#3498db;}.lw{color:#e74c3c;}.le{color:var(--log-text);}.lx{color:#e056fd;}
+
+
+
+
+.metric-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px;}
+.metric-card{background:var(--surface);padding:14px 16px;border-radius:var(--radius);border:1px solid var(--border);position:relative;overflow:hidden;transition:all 0.3s;}
+.metric-card::before{content:'';position:absolute;left:0;top:0;height:100%;width:4px;}
+.mc-p::before{background:#e74c3c;}.mc-c::before{background:#27ae60;}
+.mc-m::before{background:#f39c12;}.mc-b::before{background:#3498db;}.mc-t::before{background:#9b59b6;}
+.mlabel{font-size:11px;color:var(--sub);font-weight:600;margin-bottom:3px;display:block;}
+.mval{font-size:20px;font-weight:800;}
+.munit{font-size:11px;font-weight:normal;color:var(--sub);margin-left:2px;}
+.msub{font-size:10px;color:#aaa;margin-top:2px;}
+
+
+
+
+.tabs{display:flex;gap:5px;background:#e4e7eb;padding:5px;border-radius:10px;margin-bottom:14px;}
+.tab{flex:1;text-align:center;padding:10px 6px;cursor:pointer;border-radius:8px;font-weight:700;font-size:12px;color:var(--sub);transition:all .2s;white-space:nowrap;}
+.tab.active{background:var(--surface);color:var(--primary);box-shadow:0 2px 8px rgba(0,0,0,.1);transform:translateY(-1px);}
+.panel{display:none;grid-template-columns:2fr 1fr;gap:16px;animation:fadeIn .3s ease;}
+.panel.active{display:grid;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+
+
+
+.mcol,.scol{display:flex;flex-direction:column;gap:14px;}
+.card{background:var(--surface);border-radius:var(--radius);padding:18px;border:1px solid var(--border);transition:all 0.3s;}
+.card-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+.card-title{font-size:14px;font-weight:800;color:#2c3e50;}
+.mode-btn{padding:6px 14px;font-size:11px;border-radius:20px;border:1.5px solid var(--primary);background:var(--surface);color:var(--primary);cursor:pointer;font-weight:800;transition:.2s;}
+.mode-btn.auto{background:var(--primary);color:#fff;}
+.mode-btn.manual{background:var(--red);color:#fff;border-color:var(--red);}
+
+
+
+
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:7px;}
+.dnode{padding:11px 5px;border-radius:9px;border:1.5px solid var(--border);text-align:center;cursor:pointer;font-size:11px;display:flex;flex-direction:column;gap:3px;position:relative;}
+.dname{font-weight:800;font-size:12px;}
+.dbadge{display:inline-block;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;background:rgba(0,0,0,.07);}
+.dval{font-size:12px;font-weight:900;}
+.dnode.mov::after{content:'🚶';position:absolute;top:3px;right:4px;font-size:9px;}
+.dnode.mover::after{content:'🔧';position:absolute;top:3px;right:4px;font-size:9px;}
+.on{background:#E1F5EE;border-color:#5DCAA5;color:#085041;}
+.off{background:#f8f9fa;color:#adb5bd;border-color:#dee2e6;}
+.warn{background:#FFF4E6;border-color:#FFC078;color:#D9480F;}
+.away{background:#F3F0FF;border-color:#B197FC;color:#5F3DC4;}
+.cutoff{background:#fff3cd;border-color:#ffc107;color:#664d03;}
+.manual-override{background:#F5EEF8;border-color:#B197FC;color:#5F3DC4;}
+
+
+
+
+.chart-box{position:relative;height:200px;width:100%;margin-top:10px;}
+.insight{background:#f8f9ff;border-left:4px solid #4a90e2;padding:11px 13px;border-radius:0 8px 8px 0;margin-bottom:9px;}
+.insight h4{font-size:11px;color:#4a90e2;margin-bottom:4px;font-weight:800;}
+.insight p{font-size:11px;color:#444;line-height:1.6;margin:0;}
+.rsn{color:#e74c3c;font-weight:700;margin-top:3px;display:block;font-size:11px;}
+.cmp-bar{margin:5px 0;}
+.cmp-lbl{font-size:11px;color:var(--sub);margin-bottom:2px;display:flex;justify-content:space-between;}
+.bar-track{background:#f0f2f5;border-radius:4px;height:9px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:4px;transition:width .6s;}
+.bf-ai{background:var(--primary);}.bf-noai{background:var(--red);}
+
+
+
+
+.chatbox{background:#f4f6f9;border-radius:10px;padding:13px;display:flex;flex-direction:column;border:1px solid var(--border);}
+.chat-title{font-size:12px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.chat-hist{height:170px;overflow-y:auto;font-size:12px;margin-bottom:8px;display:flex;flex-direction:column;gap:7px;padding-right:3px;white-space:pre-wrap;}
+.chat-hist::-webkit-scrollbar{width:3px;}.chat-hist::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px;}
+.cmsg{padding:7px 11px;border-radius:11px;max-width:90%;line-height:1.5;word-break:break-word;}
+.mai{background:var(--surface);align-self:flex-start;border-bottom-left-radius:3px;border:1px solid var(--border);}
+.muser{background:var(--primary);color:#fff;align-self:flex-end;border-bottom-right-radius:3px;}
+.typing{font-style:italic;color:#aaa;font-size:11px;}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;}
+.chip{font-size:11px;padding:4px 9px;background:var(--surface);border:1px solid var(--border);border-radius:13px;cursor:pointer;color:var(--sub);font-weight:600;transition:.2s;}
+.chip:hover{border-color:var(--primary);color:var(--primary);background:var(--primary-bg);}
+.chat-in{display:flex;gap:5px;}
+.chat-in input{flex:1;padding:7px 12px;border:1px solid var(--border);border-radius:16px;font-size:12px;outline:none;transition:.2s;}
+.chat-in input:focus{border-color:var(--primary);}
+.chat-in button{padding:7px 13px;background:#2c3e50;color:#fff;border:none;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer;}
+.chat-in button:hover{background:#1a252f;}
+
+
+
+
+/* 설정 토글 UI */
+.setting-item { display:flex; justify-content:space-between; align-items:center; padding:16px 12px; border-bottom:1px solid var(--border); }
+.setting-item:last-child { border-bottom: none; }
+.set-info { display:flex; flex-direction:column; gap:4px; }
+.set-title { font-size:14px; font-weight:800; color:var(--text); }
+.set-desc { font-size:11px; color:var(--sub); }
+.switch { position:relative; display:inline-block; width:46px; height:24px; }
+.switch input { opacity:0; width:0; height:0; }
+.slider { position:absolute; cursor:pointer; top:0; left:0; right:0; bottom:0; background-color:#ccc; transition:.3s; border-radius:24px; }
+.slider:before { position:absolute; content:""; height:18px; width:18px; left:3px; bottom:3px; background-color:white; transition:.3s; border-radius:50%; box-shadow:0 2px 4px rgba(0,0,0,0.2); }
+input:checked + .slider { background-color:var(--primary); }
+input:checked + .slider:before { transform:translateX(22px); }
+
+
+
+
+/* 매트릭스 전용 CSS */
+.matrix-container { position:relative; overflow:hidden; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,0.3); background:#050711; height:440px; display:flex; flex-direction:column; }
+.matrix-canvas-wrap { flex:1; cursor:grab; position:relative; }
+.matrix-canvas-wrap:active { cursor:grabbing; }
+
+
+
+
+@media(max-width:900px){.metric-grid{grid-template-columns:repeat(3,1fr);}.panel.active{grid-template-columns:1fr;}}
+@media(max-width:600px){.metric-grid{grid-template-columns:repeat(2,1fr);}.tabs{flex-wrap:wrap; gap:4px;}.tab{font-size:11px;padding:8px 3px; min-width:30%;}}
+</style>
+</head>
+<body class="visuals-on">
+<div class="app">
+<div class="top-bar">
+  <div class="brand">
+    <span class="ai-badge">ESC BEMS v3.0</span>
+    <h1 class="top-title">통합 학교 에너지 관리 시스템</h1>
+    <div class="peak-alert" id="dr-alert">🚨 DR 피크 경보: 전력 임계치 초과!</div>
+  </div>
+  <div class="top-right">
+    <button class="btn-g btn-dl" onclick="downloadCSV()">📥 리포트 추출</button>
+    <button class="btn-g btn-rst" onclick="resetSystem()">🔄 리셋</button>
+    <div class="weather-box">
+      <span class="weather-lbl">외부 기상 센서</span>
+      <span class="weather-val" id="weather-val">☀️ 맑음, 24.5°C</span>
+      <span class="weather-lux" id="weather-lux">외부 조도: 850 lux</span>
+    </div>
+    <div class="notif-btn-wrap">
+      <div class="notif-btn" id="notif-btn" onclick="toggleNotifPanel()">🔔
+        <div class="notif-badge" id="notif-badge">0</div>
+      </div>
+    </div>
+    <div class="sim-box">
+      <div class="sim-label">SIMULATION TIME</div>
+      <div class="sim-time" id="clock">08:30 (수)</div>
+      <div class="sim-period" id="period-ind">등교 준비</div>
+    </div>
+  </div>
+</div>
+<div class="notif-panel" id="notif-panel">
+  <div class="notif-hdr">
+    <span class="notif-hdr-title">🔔 알림 센터</span>
+    <span class="notif-clear" onclick="clearAllNotifs()">모두 읽음</span>
+  </div>
+  <div class="notif-list" id="notif-list">
+    <div class="notif-empty" id="notif-empty">알림이 없습니다.</div>
+  </div>
+</div>
+<div class="syslog" id="syslog"><div class="syslog-ttl">▶ ESC CORE SYSTEM LOGS_</div></div>
+
+
+
+
+<div class="metric-grid">
+  <div class="metric-card mc-p">
+    <span class="mlabel">현재 총 소비전력</span>
+    <div class="mval" id="m-power">0<span class="munit">W</span></div>
+    <div class="msub" id="m-peak">최대: — W</div>
+  </div>
+  <div class="metric-card mc-c">
+    <span class="mlabel">탄소 절감 (누적)</span>
+    <div class="mval" id="m-co2">0.00<span class="munit">kg</span></div>
+    <div class="msub">배출계수 0.459 kgCO₂/kWh</div>
+  </div>
+  <div class="metric-card mc-m">
+    <span class="mlabel">예상 절감 금액</span>
+    <div class="mval" id="m-money">0<span class="munit">원</span></div>
+    <div class="msub" id="m-kwh">절감 전력: 0 kWh</div>
+  </div>
+  <div class="metric-card mc-b">
+    <span class="mlabel">학급별 평균 잔량</span>
+    <div class="mval"><span id="m-bat">0</span><span class="munit">%</span></div>
+    <div class="msub" id="m-cutoff">과충전 차단: 0반</div>
+  </div>
+  <div class="metric-card mc-t">
+    <span class="mlabel">교내 평균 온도</span>
+    <div class="mval"><span id="m-temp">24.5</span><span class="munit">°C</span></div>
+    <div class="msub" id="m-inv">인버터 절전: 0교실</div>
+  </div>
+</div>
+
+
+
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab(0)">💡 조명 제어</div>
+  <div class="tab" onclick="switchTab(1)">🔋 디벗 충전기</div>
+  <div class="tab" onclick="switchTab(2)">🖥️ 스마트보드</div>
+  <div class="tab" onclick="switchTab(3)">❄️ 인버터 HVAC</div>
+  <div class="tab" onclick="switchTab(4)">🏫 에너지 맵</div>
+  <div class="tab" onclick="switchTab(5)">⚙️ 설정</div>
+</div>
+
+
+
+
+<div id="panel-0" class="panel active">
+  <div class="mcol">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">학급별 스마트 LED 제어</span>
+        <button class="mode-btn auto" id="btn-light" onclick="toggleMode('light')">자동 제어 ON</button>
+      </div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:9px;">💡 20W×12개=<b>240W</b>/반 | 이동수업·점심·방과후 자동 소등 | <span id="lux-disp">외부 조도 반영 중</span></div>
+      <div class="cgrid" id="light-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">실시간 전등 전력 추이</div>
+      <div class="chart-box"><canvas id="lightChart"></canvas></div>
+    </div>
+  </div>
+  <div class="scol">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">스마트 조명 AI 리포트</div>
+      <div class="insight"><h4>현재 조명 스케줄 상태</h4><p id="ins-light-sched">초기화 중...</p></div>
+      <div class="insight"><h4>공실(빈 교실) 감지기</h4><p id="ins-light-moving">대기 중</p></div>
+      <div class="insight"><h4>날씨·조도 연동 상태</h4><p id="ins-light-lux">분석 중...</p></div>
+      <div style="margin-top:12px;">
+        <div style="font-size:12px;font-weight:700;margin-bottom:7px;color:#2c3e50;">AI 제어 vs 미제어 전력 비교</div>
+        <div class="cmp-bar"><div class="cmp-lbl"><span>AI 없음(항상ON)</span><span id="cmp-noai">—</span></div><div class="bar-track"><div class="bar-fill bf-noai" style="width:100%"></div></div></div>
+        <div class="cmp-bar" style="margin-top:7px;"><div class="cmp-lbl"><span>AI 제어(현재)</span><span id="cmp-ai">—</span></div><div class="bar-track"><div class="bar-fill bf-ai" id="bar-ai" style="width:60%"></div></div></div>
+        <div style="font-size:11px;color:var(--primary);font-weight:700;margin-top:5px;" id="cmp-pct">절감률 계산 중...</div>
+      </div>
+    </div>
+    <div class="chatbox" id="chat-0"></div>
+  </div>
+</div>
+
+
+
+
+<div id="panel-1" class="panel">
+  <div class="mcol">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">디벗 충전 스테이션 BMS</span>
+        <button class="mode-btn auto" id="btn-dbot" onclick="toggleMode('dbot')">자동 제어 ON</button>
+      </div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:9px;">🔋 충전기 1대=최대 30대 디벗 수용 | <b>80% 과충전 스마트 컷오프</b> | <span style="color:var(--primary);font-weight:bold;">학생 물리적 단말기 반출(0~30대) 독립 감지 중</span></div>
+      <div class="cgrid" id="dbot-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">학년별 평균 배터리 현황</div>
+      <div class="chart-box"><canvas id="dbotChart"></canvas></div>
+    </div>
+  </div>
+  <div class="scol">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">배터리 관리 AI 리포트</div>
+      <div class="insight"><h4>스마트 컷오프 (과충전 보호)</h4><p id="ins-dbot-cutoff">초기화 중...</p></div>
+      <div class="insight"><h4>물리적 단말기 반출 트래킹</h4><p id="ins-dbot-away">대기 중</p></div>
+      <div class="insight"><h4>충전기 전력 공급망 관리</h4><p id="ins-dbot-power">계산 중...</p></div>
+    </div>
+    <div class="chatbox" id="chat-1"></div>
+  </div>
+</div>
+
+
+
+
+<div id="panel-2" class="panel">
+  <div class="mcol">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">전자칠판 중앙 제어 (AHA 8400)</span>
+        <button class="mode-btn auto" id="btn-board" onclick="toggleMode('board')">자동 제어 ON</button>
+      </div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:9px;">🖥️ 소비 <b>230W</b> / 대기 <b>0.5W</b> | 쉬는시간·점심·방과후·이동수업 자동 차단</div>
+      <div class="cgrid" id="board-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">전자칠판 가동 현황</div>
+      <div class="chart-box"><canvas id="boardChart"></canvas></div>
+    </div>
+  </div>
+  <div class="scol">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">대기전력 차단 AI 리포트</div>
+      <div class="insight"><h4>전원 운영 정책</h4><p id="ins-board-status">분석 중...</p></div>
+      <div class="insight"><h4>대기전력 절감 현황</h4><p id="ins-board-standby">계산 중...</p></div>
+    </div>
+    <div class="chatbox" id="chat-2"></div>
+  </div>
+</div>
+
+
+
+
+<div id="panel-3" class="panel">
+  <div class="mcol">
+    <div class="card">
+      <div class="card-hdr">
+        <span class="card-title">인버터 냉난방 공조 시스템 (HVAC)</span>
+        <button class="mode-btn auto" id="btn-hvac" onclick="toggleMode('hvac')">자동 제어 ON</button>
+      </div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:9px;">❄️ 목표 <b>24°C</b> · <b>수동 가동 시 2000W 피크 부하 고정</b> · 인버터 <b>600W</b></div>
+      <div class="cgrid" id="hvac-grid"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">교실 온도 및 에어컨 전력 분석</div>
+      <div class="chart-box"><canvas id="hvacChart"></canvas></div>
+    </div>
+  </div>
+  <div class="scol">
+    <div class="card">
+      <div class="card-title" style="margin-bottom:10px;">스마트 냉난방 AI 리포트</div>
+      <div class="insight"><h4>공실(이동수업) 전원 차단</h4><p id="ins-hvac-moving">분석 중...</p></div>
+      <div class="insight"><h4>인버터 목표온도(24°C) 제어</h4><p id="ins-hvac-inv">분석 중...</p></div>
+      <div class="insight"><h4>외부 기온 연동</h4><p id="ins-hvac-weather">분석 중...</p></div>
+    </div>
+    <div class="chatbox" id="chat-3"></div>
+  </div>
+</div>
+
+
+
+
+<div id="panel-4" class="panel" style="display:none;grid-template-columns:1fr 1fr;gap:16px;">
+  <div class="mcol">
+    <div class="card" style="height:100%;">
+      <div class="card-hdr">
+        <span class="card-title">🏫 실시간 학급 스마트 그리드 (상세 연동)</span>
+        <div style="display:flex;gap:6px;font-size:10px;align-items:center;">
+          <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;background:#E1F5EE;border:1.5px solid #5DCAA5;border-radius:2px;"></span>정상 공급</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;background:#FFF4E6;border:1.5px solid #FFC078;border-radius:2px;"></span>공실(자동차단)</span>
+          <span style="display:inline-flex;align-items:center;gap:3px;"><span style="width:10px;height:10px;background:#F5EEF8;border:1.5px solid #B197FC;border-radius:2px;"></span>강제 개입(낭비)</span>
+        </div>
+      </div>
+      <div class="cgrid" id="map-grid" style="grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; padding:10px 0;"></div>
+    </div>
+  </div>
+  <div class="mcol">
+    <div class="matrix-container">
+      <div style="padding:15px 20px; z-index:10; background:linear-gradient(to bottom, rgba(5,7,17,0.9), transparent); pointer-events:none;">
+        <span style="font-size:15px; font-weight:900; color:#fff; text-shadow: 0 0 10px #0ff; letter-spacing:1px;">HOLO-MATRIX 3D EQUALIZER</span>
+        <div style="font-size:10px; color:#94a3b8; margin-top:4px;">상하좌우 마우스/터치 드래그로 360도 공간 제어가 가능합니다.</div>
+      </div>
+      
+      <div class="matrix-canvas-wrap" id="matrix-wrap">
+        <canvas id="matrix-canvas" style="width:100%;height:100%;display:block;"></canvas>
+      </div>
+      
+      <div style="padding:12px; background:rgba(15,23,42,0.8); border-top:1px solid #1e293b; text-align:center; font-size:11px; color:rgba(255,255,255,0.8);" id="matrix-legend">
+        시스템 연동 대기 중...
+      </div>
+    </div>
+    <div class="chatbox" id="chat-4"></div>
+  </div>
+</div>
+
+
+
+
+<div id="panel-5" class="panel" style="display:none; grid-template-columns:1fr; max-width:600px; margin:0 auto;">
+  <div class="card">
+    <div class="card-hdr" style="margin-bottom:20px;">
+      <span class="card-title">⚙️ 시스템 환경 설정</span>
+    </div>
+    
+    <div class="setting-item">
+      <div class="set-info">
+        <span class="set-title">글로벌 시각 효과 & 3D 매트릭스</span>
+        <span class="set-desc">시스템 전체 네온 글로우 렌더링 및 3D 입체 효과를 켭니다.</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="set-visual" checked onchange="toggleVisuals(this.checked)">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+
+
+
+    <div class="setting-item">
+      <div class="set-info">
+        <span class="set-title">시스템 알림 차임음</span>
+        <span class="set-desc">중요 이벤트(일과 시작/종료, 공실 발생) 시 소리 알림을 켭니다.</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="set-sound" checked onchange="appConfig.sound = this.checked;">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+
+
+
+    <div class="setting-item">
+      <div class="set-info">
+        <span class="set-title">실시간 백그라운드 로그 표시</span>
+        <span class="set-desc">상단의 ESC CORE LOGS 콘솔 패널을 화면에 표시합니다.</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="set-log" checked onchange="toggleLogPanel(this.checked)">
+        <span class="slider"></span>
+      </label>
+    </div>
+    
+    <div style="margin-top:20px; padding:12px; background:#f8f9fa; border-radius:8px; font-size:11px; color:var(--sub); text-align:center;">
+      💡 설정은 시각적/청각적 환경만 변경하며, BEMS <b>전력 통계 수치나 통제 상태에는 어떠한 영향도 주지 않습니다.</b>
+    </div>
+  </div>
+</div>
+</div>
+
+
+
+
+<div id="class-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:1000; align-items:center; justify-content:center; backdrop-filter: blur(3px);">
+  <div style="background:#fff; padding:22px; border-radius:12px; width:360px; box-shadow:0 15px 35px rgba(0,0,0,0.25); position:relative; animation: fadeIn 0.2s ease;">
+    <span onclick="closeModal()" style="position:absolute; top:12px; right:16px; cursor:pointer; font-size:24px; font-weight:bold; color:#888; transition:0.2s;">&times;</span>
+    <h3 id="modal-class-name" style="margin-bottom:15px; border-bottom:2px solid var(--primary); padding-bottom:6px; font-size:16px; color:#2c3e50; display:flex; justify-content:space-between; align-items:flex-end;">
+      <span>-</span> <span style="font-size:10px; color:#e74c3c; font-weight:normal;">🔴 실시간 연동 중</span>
+    </h3>
+    <div id="modal-class-info" style="font-size:13px; display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+</div>
+
+
+
+
+<script type="module">
+  import { GoogleGenAI } from 'https://esm.run/@google/genai';
+  const GEMINI_API_KEY = "AIzaSyBy7xUpZGfk1q5zuKXnraiOvYteqsANQsM";
+  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+  window.ai = ai;
+</script>
+<script>
+// ==== 전역 설정 및 변수 ====
+const appConfig = { visuals: true, sound: true };
+const classes=[];
+['1','2','3'].forEach(g=>{const m=g==='2'?8:7;for(let i=1;i<=m;i++)classes.push(`${g}-${i}`);});
+const N=classes.length;
+
+
+
+
+// 부하 설정
+const W_LIGHT=240, W_DBOT=65, W_BOARD=230, W_BOARD_SB=0.5;
+const W_HVAC=2000, W_HVAC_INV=600, KWH_PRICE=120;
+const PEAK_THRESHOLD = 35000; // DR 알람을 띄울 피크 한계치 (35kW)
+
+
+
+
+function freshTime(){return new Date(2026,4,6,8,30,0);}
+let simTime=freshTime();
+let weather={temp:24.5,sunny:true,lux:850,cloud:0};
+let weatherType='sunny';
+let lights,chargers,boards,hvacs;
+
+
+
+
+let activeModalIndex = -1;
+let lastChartTick = -1; // 차트 중복 렌더링 방지용
+
+
+
+
+function initArrays(){
+  lights  =classes.map(()=>({on:true,lux:100,manualOverride:false}));
+  // Dbot: 학생 단말기 거치 대수(dockedCount 0~30)와 전력 차단기(powerOn) 완벽 분리
+  chargers=classes.map(()=>({percent:Math.floor(Math.random()*35)+40, dockedCount:30, powerOn:true, manualOverride:false}));
+  boards  =classes.map(()=>({state:'off',manualOverride:false}));
+  // 🔥 아침 사전 냉방(Pre-cooling) 적용: 24.2도~24.8도로 얌전하게 시작 (시작하자마자 경보 뜨는 버그 방지)
+  hvacs   =classes.map(()=>({on:true,temp:parseFloat((24.2+Math.random()*0.6).toFixed(1)),manualOverride:false}));
+}
+initArrays();
+
+
+
+
+let modes={light:'auto',dbot:'auto',board:'auto',hvac:'auto'};
+let currentMoving=[],awayClasses=[];
+let prevPeriod=-1,prevRecess=false,prevLunch=false,prevBefore=false,prevAfter=false;
+
+
+
+
+// 누적 데이터
+let totalKwh=0,totalMoney=0,totalCO2=0,peakW=0,tickCount=0;
+
+
+
+
+let notifications=[];
+let unreadCount=0;
+let lChart,dChart,bChart,hChart;
+let hLabels=[],lData=[],hData=[],tData=[];
+let totalW = 0;
+const DAYS=['일','월','화','수','목','금','토'];
+
+
+
+
+function pad(n){return String(n).padStart(2,'0');}
+
+
+
+
+// ==== 설정 및 UI 상태 ====
+function toggleVisuals(isOn) {
+  appConfig.visuals = isOn;
+  if(isOn) document.body.classList.add('visuals-on');
+  else document.body.classList.remove('visuals-on');
+}
+function toggleLogPanel(show) { document.getElementById('syslog').style.display = show ? 'block' : 'none'; }
+function log(msg,type='info'){
+  if(!appConfig.visuals && type==='info') return; 
+  const box=document.getElementById('syslog');
+  const ts=`${pad(simTime.getHours())}:${pad(simTime.getMinutes())}`;
+  const cls={'info':'li','warn':'lw','exec':'le'}[type]||'li';
+  const pfx={'info':'[INFO]','warn':'[WARN]','exec':'[EXEC]'}[type]||'[INFO]';
+  const el=document.createElement('div');el.className='log-item';
+  el.innerHTML=`<span class="lt">${ts}</span><span class="${cls}">${pfx}</span> <span style="color:#ccc;">${msg}</span>`;
+  box.appendChild(el);box.scrollTop=box.scrollHeight;
+  const items=box.querySelectorAll('.log-item');
+  if(items.length>120)items[0].remove();
+}
+function addNotif(msg,type='info',icon='ℹ️'){
+  const ts=`${pad(simTime.getHours())}:${pad(simTime.getMinutes())}`;
+  notifications.unshift({msg,type,icon,ts,read:false,id:Date.now()});
+  if(notifications.length>50)notifications.pop();
+  unreadCount++; renderNotifBadge(); renderNotifList();
+  if(appConfig.sound && type === 'warn') triggerChimeMelody(); 
+}
+function renderNotifBadge(){
+  const badge=document.getElementById('notif-badge');
+  if(unreadCount>0){badge.textContent=unreadCount>99?'99+':unreadCount;badge.classList.add('show');}
+  else badge.classList.remove('show');
+}
+function renderNotifList(){
+  const list=document.getElementById('notif-list');
+  const empty=document.getElementById('notif-empty');
+  if(notifications.length===0){empty.style.display='block';return;}
+  empty.style.display='none';
+  list.querySelectorAll('.notif-item').forEach(el=>el.remove());
+  notifications.forEach(n=>{
+    const el=document.createElement('div');
+    el.className=`notif-item notif-type-${n.type}${n.read?'':' unread'}`;
+    el.innerHTML=`<span class="notif-icon">${n.icon}</span>
+      <div class="notif-body"><div class="notif-msg">${n.msg}</div><div class="notif-time">${n.ts}</div></div>
+      ${!n.read?'<div class="notif-dot"></div>':''}`;
+    el.onclick=()=>{n.read=true;el.classList.remove('unread');el.querySelector('.notif-dot')?.remove();};
+    list.appendChild(el);
+  });
+}
+function toggleNotifPanel(){
+  const p=document.getElementById('notif-panel');
+  p.classList.toggle('open');
+  if(p.classList.contains('open')){ notifications.forEach(n=>n.read=true); unreadCount=0; renderNotifBadge(); renderNotifList(); }
+}
+function clearAllNotifs(){ notifications=[];unreadCount=0; renderNotifBadge();renderNotifList(); }
+document.addEventListener('click',e=>{
+  const p=document.getElementById('notif-panel');
+  const btn=document.getElementById('notif-btn');
+  if(p.classList.contains('open')&&!p.contains(e.target)&&!btn.contains(e.target)) p.classList.remove('open');
+});
+
+
+
+
+// ==== 물리엔진 (상태와 시간) ====
+function updateWeatherNatural(h){
+  if(h === 0 || Math.random() < 0.05) { 
+    const r=Math.random();
+    if(r<0.5){weatherType='sunny';weather.temp=parseFloat((24+Math.random()*6).toFixed(1));}
+    else if(r<0.8){weatherType='cloudy';weather.temp=parseFloat((20+Math.random()*6).toFixed(1));}
+    else{weatherType='rainy';weather.temp=parseFloat((16+Math.random()*6).toFixed(1));}
+  }
+  const hh=simTime.getHours();
+  const baseLux={sunny:1000,cloudy:400,rainy:150}[weatherType];
+  const sunAngle=Math.max(0,Math.sin(((hh-6)/12)*Math.PI));
+  weather.lux=Math.round(baseLux*sunAngle);
+  weather.sunny=(weatherType==='sunny');
+  
+  const icons={sunny:'☀️ 맑음',cloudy:'☁️ 흐림',rainy:'🌧️ 비'};
+  document.getElementById('weather-val').textContent=`${icons[weatherType]}, ${weather.temp.toFixed(1)}°C`;
+  document.getElementById('weather-lux').textContent=`외부 조도: ${weather.lux.toLocaleString()} lux`;
+  document.getElementById('lux-disp').textContent=`외부 조도 ${weather.lux.toLocaleString()} lux 반영 중`;
+}
+
+
+
+
+function getSched(st){
+  const h=st.getHours(),m=st.getMinutes(),t=h*60+m,dow=st.getDay();
+  let isBefore=false,isLunch=false,isRecess=false,isAfter=false,period=-1;
+  if(t<530)isBefore=true;
+  else if(t<575)period=1;
+  else if(t<585)isRecess=true;
+  else if(t<630)period=2;
+  else if(t<640)isRecess=true;
+  else if(t<685)period=3;
+  else if(t<695)isRecess=true;
+  else if(t<740)period=4;
+  else if(t<800)isLunch=true;
+  else if(t<845)period=5;
+  else if(t<855)isRecess=true;
+  else if(t<900)period=6;
+  else{
+    if(dow===1||dow===2||dow===5)isAfter=true;
+    else if(t<910)isRecess=true;
+    else if(t<955)period=7;
+    else isAfter=true;
+  }
+  const name=isAfter?'방과 후':isLunch?'점심시간':isRecess?'쉬는 시간':isBefore?'등교 준비':period>0?`${period}교시`:'—';
+  return{isBefore,isLunch,isRecess,isAfter,period,name};
+}
+
+
+
+
+function updatePhysicsPerTick() {
+  const {isBefore, isLunch, isRecess, isAfter} = getSched(simTime);
+
+
+
+
+  // 디벗 물리적 행동 시뮬레이션 (학생들이 기기를 서랍에 넣거나 가져가는 비율)
+  chargers.forEach((c,i)=>{
+    const isAway = awayClasses.includes(classes[i]);
+    
+    if (isAfter || isBefore) { c.dockedCount = 30; } 
+    else if (isAway) { c.dockedCount = Math.floor(Math.random() * 4); } 
+    else if (isLunch || isRecess) { c.dockedCount = 30 - Math.floor(Math.random() * 15); } 
+    else { c.dockedCount = 30 - Math.floor(Math.random() * 3); } 
+
+
+
+
+    // 단말기 평균 배터리 물리적 충방전 연산
+    if (c.dockedCount < 30) {
+      c.percent = Math.max(0, c.percent - 0.25); 
+    }
+    if (c.powerOn && c.dockedCount > 0) {
+      c.percent = Math.min(100, c.percent + 1.2 * (c.dockedCount/30));
+    }
+  });
+
+
+
+
+  // 온도 물리적 변화
+  hvacs.forEach(h=>{
+    if(h.on) h.temp=Math.max(24.0,parseFloat((h.temp-0.15).toFixed(2)));
+    else h.temp=Math.min(weather.temp,parseFloat((h.temp+0.1).toFixed(2)));
+  });
+}
+
+
+
+
+function applyAutoRules() {
+  const{isBefore,isLunch,isRecess,isAfter} = getSched(simTime);
+
+
+
+
+  lights.forEach(l=>{
+    if(!l.on) return;
+    const dimRatio=Math.min(0.4,Math.max(0,(weather.lux-300)/1750));
+    l.lux=Math.round((1-dimRatio)*100);
+  });
+
+
+
+
+  if(modes.light==='auto'){
+    lights.forEach((l,i)=>{
+      if(l.manualOverride)return;
+      l.on=!(isAfter||isLunch||currentMoving.includes(classes[i]));
+    });
+  }
+  if(modes.dbot==='auto'){
+    chargers.forEach((c,i)=>{
+      if(c.manualOverride)return;
+      if (c.dockedCount === 0) { c.powerOn = false; return; } // 기기 0대면 대기전력 차단
+      if (c.percent >= 80) c.powerOn = false; // 과충전 방지 컷오프
+      else if (c.percent < 78) c.powerOn = true; // 재충전
+    });
+  }
+  if(modes.board==='auto'){
+    boards.forEach((b,i)=>{
+      if(b.manualOverride)return;
+      b.state=(isAfter||isRecess||isLunch||isBefore||currentMoving.includes(classes[i]))?'off':'on';
+    });
+  }
+  if(modes.hvac==='auto'){
+    hvacs.forEach((h,i)=>{
+      if(h.manualOverride)return;
+      h.on=!(isAfter||currentMoving.includes(classes[i]));
+    });
+  }
+}
+
+
+
+
+function accumulatePowerData() {
+  let currentW = 0;
+  lights.forEach(l => { if(l.on) currentW += W_LIGHT*(l.lux/100); });
+  
+  // 충전함 전력: 거치된 수량에 비례하여 부하 발생. 기기 없어도 망 켜져있으면 대기전력 낭비
+  chargers.forEach(c => { 
+    if(c.powerOn) currentW += (c.dockedCount > 0 ? W_DBOT * (c.dockedCount/30) : 5); 
+  });
+  
+  boards.forEach(b => { currentW += (b.state==='on'?W_BOARD:W_BOARD_SB); });
+  
+  // 매뉴얼 강제 가동 시 2000W 낭비
+  hvacs.forEach(h => { 
+    if(h.on) currentW += ((h.temp <= 24.5 && !h.manualOverride) ? W_HVAC_INV : W_HVAC); 
+  });
+  
+  const maxNoAI = N*(W_LIGHT+W_DBOT+W_BOARD+W_HVAC);
+  const savedW = Math.max(0, maxNoAI - currentW);
+  const thisTick = (savedW/1000)/60; 
+  
+  totalKwh += thisTick;
+  totalMoney += thisTick * KWH_PRICE;
+  totalCO2 += thisTick * 0.459;
+  
+  if(currentW > peakW) peakW = currentW;
+}
+
+
+
+
+function tickSim() {
+  simTime.setMinutes(simTime.getMinutes()+1);
+  tickCount++;
+  
+  const h=simTime.getHours(),m=simTime.getMinutes(),dow=simTime.getDay();
+  const{isBefore,isLunch,isRecess,isAfter,period,name}=getSched(simTime);
+  
+  document.getElementById('clock').textContent=`${pad(h)}:${pad(m)} (${DAYS[dow]})`;
+  document.getElementById('period-ind').textContent=name;
+  
+  if(m===0) updateWeatherNatural(h);
+  
+  if(isBefore!==prevBefore&&isBefore)log('아침 등교 시간. 인프라 정상 가동.','info');
+  if(isAfter!==prevAfter&&isAfter){log('방과 후 종료. 건물 셧다운.','warn');addNotif('방과 후 일과 종료 — 셧다운','warn','🏫');}
+  if(isLunch!==prevLunch&&isLunch){log('점심시간 시작. 전력망 차단.','info');addNotif('점심시간 시작 — 대기전력 자동 차단','info','🍱');}
+
+
+
+
+  if(period !== -1 && period !== prevPeriod) {
+    currentMoving=[]; awayClasses=[];
+    const cnt=Math.floor(Math.random()*3)+1;
+    for(let k=0;k<cnt;k++){
+      const ri=Math.floor(Math.random()*N);
+      if(!currentMoving.includes(classes[ri])){
+        currentMoving.push(classes[ri]);
+        if(Math.random()>0.55) awayClasses.push(classes[ri]); // 물리적 반출용
+      }
+    }
+    if(currentMoving.length>0){
+      log(`[${period}교시] ${currentMoving.join(', ')}반 이동수업. 공실 차단.`,'exec');
+      addNotif(`${period}교시 이동수업: ${currentMoving.join(', ')}반 — 전력망 원천 차단`,'info','🚶');
+    }
+    prevPeriod=period;
+  }
+  
+  if(isRecess||isLunch||isBefore||isAfter){currentMoving=[];awayClasses=[];prevPeriod=-1;}
+  prevBefore=isBefore;prevLunch=isLunch;prevRecess=isRecess;prevAfter=isAfter;
+
+
+
+
+  updatePhysicsPerTick();
+  applyAutoRules();
+  accumulatePowerData(); 
+  updateUI();
+}
+
+
+
+
+// ==== UI 및 인터랙션 ====
+function updateUI(){
+  totalW=0,lightW=0,dbotW=0,boardW=0,hvacW=0;
+  let sumBat=0,sumTemp=0,boardOn=0,boardOff=0,invCnt=0,cutCnt=0,chgCnt=0;
+  let gradeBat=[0,0,0],gradeCnt=[0,0,0];
+  
+  const lg=document.getElementById('light-grid');lg.innerHTML='';
+  lights.forEach((l,i)=>{
+    const w=l.on?W_LIGHT*(l.lux/100):0;totalW+=w;lightW+=w;
+    const isMov=currentMoving.includes(classes[i]);
+    const uiCls = l.on ? (l.manualOverride&&isMov ? 'manual-override' : 'on') : 'off';
+    const el=document.createElement('div');
+    el.className=`dnode ${uiCls}${l.manualOverride?' mover':''}${isMov?' mov':''}`;
+    el.onclick=()=>clickLight(i);
+    el.innerHTML=`<span class="dname">${classes[i]}</span>
+      <span class="dbadge">${l.on?'ON':'OFF'}</span>
+      <span style="font-size:10px;">${l.on?`조도 ${l.lux}%`:'소등'}</span>`;
+    lg.appendChild(el);
+  });
+  
+  const dg=document.getElementById('dbot-grid');dg.innerHTML='';
+  chargers.forEach((c,i)=>{
+    const pw = c.powerOn ? (c.dockedCount>0 ? W_DBOT*(c.dockedCount/30) : 5) : 0; 
+    totalW+=pw; dbotW+=pw; sumBat+=c.percent;
+    if(c.powerOn && c.dockedCount>0) chgCnt++;
+    if(!c.powerOn && c.dockedCount>0 && c.percent >= 78) cutCnt++;
+    
+    const gi=parseInt(classes[i][0])-1;gradeBat[gi]+=c.percent;gradeCnt[gi]++;
+    
+    const uiCls = c.powerOn ? (c.dockedCount===30?'on':(c.dockedCount>0?'warn':'manual-override')) : 'off';
+    const txt = c.dockedCount>0 ? `📥 ${c.dockedCount}/30 거치` : `🏃 전량 반출됨`;
+    
+    const el=document.createElement('div');
+    el.className=`dnode ${uiCls}${c.manualOverride?' mover':''}`;
+    el.onclick=()=>clickDbot(i);
+    el.innerHTML=`<span class="dname">${classes[i]}</span>
+      <span class="dbadge">${c.powerOn?'⚡망 연결':'🛑망 차단'}</span>
+      <span class="dval">${c.percent.toFixed(1)}%</span>
+      <span style="font-size:9px;opacity:0.8;margin-top:-2px;">${txt}</span>`;
+    dg.appendChild(el);
+  });
+  
+  const bg=document.getElementById('board-grid');bg.innerHTML='';
+  boards.forEach((b,i)=>{
+    const w=b.state==='on'?W_BOARD:W_BOARD_SB;totalW+=w;boardW+=w;
+    b.state==='on'?boardOn++:boardOff++;
+    const isMov=currentMoving.includes(classes[i]);
+    const uiCls = b.state==='on' ? (b.manualOverride&&isMov ? 'manual-override' : 'on') : 'off';
+    
+    const el=document.createElement('div');
+    el.className=`dnode ${uiCls}${b.manualOverride?' mover':''}${isMov?' mov':''}`;
+    el.onclick=()=>clickBoard(i);
+    el.innerHTML=`<span class="dname">${classes[i]}</span>
+      <span class="dbadge">${b.state==='on'?'ON':'OFF'}</span>
+      <span style="font-size:10px;">${b.state==='on'?W_BOARD+'W':'0.5W 대기'}</span>`;
+    bg.appendChild(el);
+  });
+  
+  const hg=document.getElementById('hvac-grid');hg.innerHTML='';
+  hvacs.forEach((h,i)=>{
+    let w=0; let stxt = '꺼짐';
+    if(h.on){
+      if(h.manualOverride) { w = W_HVAC; stxt = '최대출력'; }
+      else { w = h.temp<=24.5 ? W_HVAC_INV : W_HVAC; stxt = w===W_HVAC_INV?'인버터':'냉방운전'; }
+      if(w===W_HVAC_INV) invCnt++;
+    }
+    totalW+=w;hvacW+=w;sumTemp+=h.temp;
+    const isMov=currentMoving.includes(classes[i]);
+    const uiCls = h.on ? (h.manualOverride&&isMov ? 'manual-override' : (w===W_HVAC_INV?'on':'warn')) : 'off';
+    
+    const el=document.createElement('div');
+    el.className=`dnode ${uiCls}${h.manualOverride?' mover':''}${isMov?' mov':''}`;
+    el.onclick=()=>clickHvac(i);
+    el.innerHTML=`<span class="dname">${classes[i]}</span>
+      <span class="dbadge">${stxt}</span>
+      <span class="dval">${h.temp.toFixed(1)}°C</span>`;
+    hg.appendChild(el);
+  });
+  
+  const drAlert = document.getElementById('dr-alert');
+  if(totalW >= PEAK_THRESHOLD) { drAlert.style.display = 'flex'; } 
+  else { drAlert.style.display = 'none'; }
+  
+  document.getElementById('m-power').innerHTML=`${Math.round(totalW).toLocaleString()}<span class="munit">W</span>`;
+  document.getElementById('m-peak').textContent=`최대: ${Math.round(peakW).toLocaleString()} W`;
+  document.getElementById('m-co2').innerHTML=`${totalCO2.toFixed(2)}<span class="munit">kg</span>`;
+  document.getElementById('m-money').innerHTML=`${Math.round(totalMoney).toLocaleString()}<span class="munit">원</span>`;
+  document.getElementById('m-kwh').textContent=`절감 전력: ${totalKwh.toFixed(2)} kWh`;
+  document.getElementById('m-bat').textContent=Math.round(sumBat/N);
+  document.getElementById('m-cutoff').textContent=`차단: ${cutCnt}반`;
+  document.getElementById('m-temp').textContent=(sumTemp/N).toFixed(1);
+  document.getElementById('m-inv').textContent=`인버터 절전: ${invCnt}교실`;
+  
+  const maxNoAI=N*(W_LIGHT+W_DBOT+W_BOARD+W_HVAC);
+  const savedW=Math.max(0,maxNoAI-totalW);
+  const savePct=maxNoAI>0?Math.round(savedW/maxNoAI*100):0;
+  
+  document.getElementById('cmp-noai').textContent=`${Math.round(maxNoAI/1000)}kW`;
+  document.getElementById('cmp-ai').textContent=`${(totalW/1000).toFixed(1)}kW`;
+  document.getElementById('bar-ai').style.width=Math.max(4,100-savePct)+'%';
+  document.getElementById('cmp-pct').textContent=`▼ AI 절감률 ${savePct}% (${(savedW/1000).toFixed(1)}kW 차단 완료)`;
+  
+  updateInsights(boardOn,boardOff,cutCnt,invCnt,lightW,hvacW,chgCnt);
+  
+  // 🔥 [차트 버그 완벽 패치]: 틱 카운트 기준으로 1회만 데이터 푸시되도록 방어벽 설정
+  if(tickCount % 5 === 0 && lastChartTick !== tickCount){
+    lastChartTick = tickCount; // 이번 틱에서 그렸음을 기록
+    if(hLabels.length>=24){hLabels.shift();lData.shift();hData.shift();tData.shift();}
+    hLabels.push(`${pad(simTime.getHours())}:${pad(simTime.getMinutes())}`);
+    lData.push(Math.round(lightW));hData.push(Math.round(hvacW));
+    tData.push(parseFloat((sumTemp/N).toFixed(1)));
+    if(lChart)lChart.update();if(hChart)hChart.update();
+    
+    if(dChart){
+      dChart.data.datasets[0].data=[
+        gradeCnt[0]?Math.round(gradeBat[0]/gradeCnt[0]):0,
+        gradeCnt[1]?Math.round(gradeBat[1]/gradeCnt[1]):0,
+        gradeCnt[2]?Math.round(gradeBat[2]/gradeCnt[2]):0
+      ];dChart.update();
+    }
+  }
+  
+  if(bChart){bChart.data.datasets[0].data=[boardOn,boardOff];bChart.update();}
+
+
+
+
+  const mapTab = document.getElementById('panel-4');
+  if(mapTab && mapTab.style.display === 'grid') renderFloormap();
+  if(activeModalIndex > -1) updateModalContent(activeModalIndex);
+}
+
+
+
+
+function updateInsights(bOn,bOff,cutCnt,invCnt,lightW,hvacW,chgCnt){
+  const{isBefore,isLunch,isRecess,isAfter,period}=getSched(simTime);
+  const lsEl=document.getElementById('ins-light-sched');
+  if(isAfter)lsEl.innerHTML=`방과 후 종료. <span class="rsn">▶ 전체 소등 — 대기전력 완전 차단.</span>`;
+  else if(isLunch)lsEl.innerHTML=`점심시간. <span class="rsn">▶ 전체 조명 소등 — 에너지 절약.</span>`;
+  else if(isBefore)lsEl.innerHTML=`등교 시간. <span class="rsn">▶ 교실 조명 정상 가동.</span>`;
+  else if(isRecess)lsEl.innerHTML=`쉬는 시간. <span class="rsn">▶ 조명 유지, 칠판 차단.</span>`;
+  else lsEl.innerHTML=`${period}교시 수업 중. 스마트 디밍 적용 중.`;
+  
+  const lmEl=document.getElementById('ins-light-moving');
+  if(currentMoving.length>0&&!isAfter&&!isLunch)
+    lmEl.innerHTML=`${currentMoving.join(', ')}반 이동수업. <span class="rsn">▶ 전력망 원천 차단 — ${currentMoving.length*W_LIGHT}W 절감.</span>`;
+  else lmEl.innerHTML=`빈 교실 없음 — 전체 정상 가동 중.`;
+    
+  document.getElementById('ins-light-lux').innerHTML=`조도 센서 연동 <span class="rsn">▶ 현재 조도: ${weather.lux.toLocaleString()} lux</span>`;
+  document.getElementById('ins-dbot-cutoff').innerHTML=`<b>${cutCnt}개 반</b> 충전기 80% 도달. <span class="rsn">▶ 과충전 방지 컷오프 작동.</span>`;
+  
+  const awEl=document.getElementById('ins-dbot-away');
+  if(awayClasses.length>0)awEl.innerHTML=`${awayClasses.join(', ')}반 다수 반출 감지. <span class="rsn">▶ 기기 없음 — 전력 차단 스탠바이.</span>`;
+  else awEl.innerHTML=`외부 반출 기기 없음 — 전체 충전함 보관 중.`;
+  
+  document.getElementById('ins-dbot-power').innerHTML=`충전 인입 <b>${chgCnt}반</b>. <span class="rsn">▶ 컷오프 차단 반전력 절약 중.</span>`;
+  
+  const bsEl=document.getElementById('ins-board-status');
+  if(isAfter)bsEl.innerHTML=`방과 후 셧다운. <span class="rsn">▶ 전원 차단.</span>`;
+  else if(isLunch)bsEl.innerHTML=`점심시간. <span class="rsn">▶ 대기전력 차단 유지.</span>`;
+  else if(isRecess)bsEl.innerHTML=`쉬는 시간. <span class="rsn">▶ ${bOff}대 차단 절약.</span>`;
+  else bsEl.innerHTML=`${period}교시 수업 중. ${bOn}대 가동.`;
+  
+  document.getElementById('ins-board-standby').innerHTML=`차단 ${bOff}대 대기 ${(bOff*W_BOARD_SB).toFixed(1)}W. <span class="rsn">▶ 절약률 우수.</span>`;
+  
+  const hmEl=document.getElementById('ins-hvac-moving');
+  const hiEl=document.getElementById('ins-hvac-inv');
+  const activeHvacs = hvacs.filter(h => h.on).length;
+
+
+
+
+  if (modes.hvac === 'manual') {
+    hmEl.innerHTML = `⚠️ 수동 강제 가동 중. <span class="rsn">▶ 공실 자동차단 시스템 오프.</span>`;
+    hiEl.innerHTML = `인버터 절전 무시 — <b>피크 2000W 낭비 가동 중</b>.`;
+  } else {
+    if(isAfter)hmEl.innerHTML=`방과 후 — 전체 공조 차단.`;
+    else if(currentMoving.length>0)hmEl.innerHTML=`${currentMoving.join(', ')}반 공실. <span class="rsn">▶ 빈 교실 누수 원천 차단.</span>`;
+    else hmEl.innerHTML=`모든 교실 학생 있음 — 쾌적 냉방.`;
+    hiEl.innerHTML=`목표 24°C 도달 교실 <b>${invCnt}곳</b>. <span class="rsn">▶ 인버터 절전 전환 완료.</span>`;
+  }
+}
+
+
+
+
+// === 개별 수동 조작 (데이터 누적은 안 하고 UI만 갱신) ===
+function clickLight(i){if(modes.light==='auto')return;lights[i].on=!lights[i].on;lights[i].manualOverride=true;log(`수동: ${classes[i]}반 전등 ${lights[i].on?'ON':'OFF'}`,'warn');applyAutoRules();updateUI();}
+function clickDbot(i){
+  if(modes.dbot==='auto')return;
+  chargers[i].powerOn = !chargers[i].powerOn;
+  chargers[i].manualOverride = true;
+  log(`수동: ${classes[i]}반 충전망 릴레이 ${chargers[i].powerOn?'강제공급':'강제차단'} (거치: ${chargers[i].dockedCount}/30)`,'warn');
+  applyAutoRules(); updateUI();
+}
+function clickBoard(i){if(modes.board==='auto')return;boards[i].state=boards[i].state==='on'?'off':'on';boards[i].manualOverride=true;log(`수동: ${classes[i]}반 칠판 ${boards[i].state.toUpperCase()}`,'warn');applyAutoRules();updateUI();}
+function clickHvac(i){if(modes.hvac==='auto')return;hvacs[i].on=!hvacs[i].on;hvacs[i].manualOverride=true;log(`수동: ${classes[i]}반 에어컨 ${hvacs[i].on?'ON':'OFF'}`,'warn');applyAutoRules();updateUI();}
+
+
+
+
+function toggleMode(type){
+  const isNowAuto=modes[type]==='manual';
+  modes[type]=isNowAuto?'auto':'manual';
+  const btn=document.getElementById(`btn-${type}`);
+  btn.textContent=isNowAuto?'자동 제어 ON':'수동 통제 중';
+  btn.className=`mode-btn ${modes[type]}`;
+  
+  if(isNowAuto) ({light:lights,dbot:chargers,board:boards,hvac:hvacs}[type]||[]).forEach(d=>d.manualOverride=false);
+  log(`${type.toUpperCase()} 시스템 ${isNowAuto?'자동 복귀':'수동 전환'}`,'warn');
+  applyAutoRules(); updateUI(); 
+}
+
+
+
+
+function switchTab(i){
+  document.querySelectorAll('.tab').forEach((t,j)=>t.classList.toggle('active',i===j));
+  document.querySelectorAll('.panel').forEach((p,j)=>{
+    p.style.display=(i===j)?'grid':'none'; p.classList.toggle('active',i===j);
+  });
+  if(i===4){
+    if(matrixAF){cancelAnimationFrame(matrixAF); matrixAF=null;}
+    setTimeout(()=>{ renderFloormap(); render3DMatrix(); }, 40);
+  } else if(matrixAF){ cancelAnimationFrame(matrixAF); matrixAF=null; }
+}
+
+
+
+
+function downloadCSV(){
+  if(!confirm('데이터를 추출하시겠습니까?'))return;
+  const{name}=getSched(simTime);
+  let csv='\uFEFFESC AI BEMS v3.0 시스템 리포트\n\n[시스템 요약]\n';
+  csv+=`시간,${pad(simTime.getHours())}:${pad(simTime.getMinutes())}\n날씨,${weatherType}\n누적절감,${totalKwh.toFixed(3)}kWh\n\n`;
+  csv+='[학급별 현황]\n학급,조명,충전함망,기기거치수,배터리,칠판,에어컨,온도\n';
+  classes.forEach((c,i)=>{
+    csv+=`${c}반,${lights[i].on?'ON':'OFF'},${chargers[i].powerOn?'공급':'차단'},${chargers[i].dockedCount}대,${chargers[i].percent.toFixed(1)},${boards[i].state.toUpperCase()},${hvacs[i].on?'ON':'OFF'},${hvacs[i].temp.toFixed(1)}\n`;
+  });
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`ESC_BEMS_${Date.now()}.csv`;
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+
+
+
+
+function resetSystem(){
+  if(!confirm('초기화 하시겠습니까?'))return;
+  simTime=freshTime();initArrays();
+  modes={light:'auto',dbot:'auto',board:'auto',hvac:'auto'};
+  ['light','dbot','board','hvac'].forEach(t=>{ const b=document.getElementById(`btn-${t}`);b.textContent='자동 제어 ON';b.className='mode-btn auto'; });
+  totalKwh=0;totalMoney=0;totalCO2=0;peakW=0;tickCount=0;
+  prevPeriod=-1;prevRecess=prevLunch=prevBefore=prevAfter=false; currentMoving=[];awayClasses=[];
+  hLabels=[];lData=[];hData=[];tData=[]; lastChartTick = -1;
+  clearAllNotifs(); document.getElementById('syslog').innerHTML='<div class="syslog-ttl">▶ ESC CORE SYSTEM LOGS_</div>';
+  updateWeatherNatural(0); applyAutoRules(); updateUI();
+}
+
+
+
+
+let audioCtx=null;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();}
+function triggerChimeMelody(){
+  if(!appConfig.sound) return; 
+  try{
+    initAudio(); if(audioCtx.state==='suspended') audioCtx.resume();
+    const now=audioCtx.currentTime;
+    [523.25,659.25,783.99,1046.50].forEach((freq,idx)=>{
+      const osc=audioCtx.createOscillator(); const gain=audioCtx.createGain();
+      osc.type='sine'; osc.frequency.setValueAtTime(freq,now+idx*0.09);
+      gain.gain.setValueAtTime(0.013,now+idx*0.09); gain.gain.exponentialRampToValueAtTime(0.0001,now+idx*0.09+0.38);
+      osc.connect(gain);gain.connect(audioCtx.destination); osc.start(now+idx*0.09);osc.stop(now+idx*0.09+0.38);
+    });
+  }catch(e){}
+}
+
+
+
+
+// ==== 모달 연동 및 그리드 렌더링 ====
+function renderFloormap(){
+  const grid = document.getElementById('map-grid');
+  if(!grid) return;
+  grid.innerHTML = '';
+
+
+
+
+  classes.forEach((room, i) => {
+    const l=lights[i], b=boards[i], h=hvacs[i], c=chargers[i];
+    const isMov = currentMoving.includes(room);
+    const {isAfter, isLunch} = getSched(simTime);
+    
+    const hasManual = l.manualOverride || b.manualOverride || h.manualOverride || c.manualOverride;
+    const isAnyOn = l.on || b.state==='on' || h.on || c.powerOn;
+
+
+
+
+    let bg, border, textC, stateTxt;
+    if (!isAnyOn) {
+      bg='#f8f9fa'; border='#dee2e6'; textC='#adb5bd'; stateTxt='완전 차단';
+    } else if (isMov) {
+      if (hasManual) { bg='#F5EEF8'; border='#B197FC'; textC='#5F3DC4'; stateTxt='수동 가동중'; } 
+      else { bg='#FFF4E6'; border='#FFC078'; textC='#D9480F'; stateTxt='공실 차단중'; }
+    } else {
+      bg='#E1F5EE'; border='#5DCAA5'; textC='#085041'; stateTxt='정상 공급';
+    }
+
+
+
+
+    const cell = document.createElement('div');
+    cell.className = 'dnode map-node';
+    cell.style.cssText = `background:${bg}; border:1.5px solid ${border}; color:${textC};`;
+    cell.onclick = () => { activeModalIndex = i; updateModalContent(i); document.getElementById('class-modal').style.display = 'flex'; };
+
+
+
+
+    const icons = [ l.on?'💡':'⬛', b.state==='on'?'🖥️':'▪️', h.on?'❄️':'○' ];
+    cell.innerHTML = `<span class="dname">${room}</span>
+      <span style="font-size:11px; margin-top:2px; letter-spacing:2px;">${icons.join('')}</span>
+      <span style="font-size:9px; font-weight:800; opacity:0.8; margin-top:2px;">${stateTxt}</span>`;
+    grid.appendChild(cell);
+  });
+}
+
+
+
+
+function updateModalContent(i) {
+  const room = classes[i];
+  const l=lights[i], b=boards[i], h=hvacs[i], c=chargers[i];
+  const isMov = currentMoving.includes(room);
+  
+  document.getElementById('modal-class-name').innerHTML = `<span>🏫 ${room} 학급 제어 현황</span> <span style="font-size:10px; color:#e74c3c; font-weight:normal; display:flex; align-items:center; gap:3px;"><span class="dot-anim" style="background:#e74c3c; width:5px; height:5px; animation-duration:1s;"></span> 실시간 연동</span>`;
+  
+  const dSt = c.powerOn ? `<span style="color:var(--primary); font-weight:bold;">망 연결 (공급)</span>` : '<span style="color:var(--red); font-weight:bold;">릴레이 차단됨</span>';
+  const dp = c.dockedCount>0 ? `📥${c.dockedCount}대 거치(${c.percent.toFixed(1)}%)` : `🏃전량 반출 중`;
+  
+  let noticeBox = '';
+  if (isMov) {
+    const hasManual = l.manualOverride || b.manualOverride || h.manualOverride || c.manualOverride;
+    if (hasManual) noticeBox = `<div style="padding:10px; text-align:center; color:var(--purple); font-weight:800; background:var(--purple-bg); border-radius:6px; margin-top:8px;">⚠️ 공실 상태이나 수동 개입으로 전력이 낭비 중입니다!</div>`;
+    else noticeBox = `<div style="padding:10px; text-align:center; color:var(--red); font-weight:800; background:var(--red-bg); border-radius:6px; margin-top:8px;">🚨 현재 이동수업 (불필요 전력망 원천 차단 됨)</div>`;
+  } else {
+    noticeBox = `<div style="padding:10px; text-align:center; color:var(--primary); font-weight:800; background:var(--primary-bg); border-radius:6px; margin-top:8px;">✨ 정상 재실 (쾌적 환경 유지 중)</div>`;
+  }
+
+
+
+
+  let html = `
+    <div style="padding:6px 0; border-bottom:1px dashed #eee; display:flex; justify-content:space-between;">
+      <span><b>💡 조명:</b></span> ${l.on ? `<span style="color:var(--primary); font-weight:bold;">가동 중 (${l.lux}%)</span>` : '<span style="color:#aaa;">소등됨</span>'}
+    </div>
+    <div style="padding:6px 0; border-bottom:1px dashed #eee; display:flex; justify-content:space-between;">
+      <span><b>🔋 충전함:</b></span> <span>${dSt} <span style="font-size:11px;color:#666;">/ ${dp}</span></span>
+    </div>
+    <div style="padding:6px 0; border-bottom:1px dashed #eee; display:flex; justify-content:space-between;">
+      <span><b>🖥️ 칠판:</b></span> ${b.state==='on' ? '<span style="color:var(--primary); font-weight:bold;">정상 전원</span>' : '<span style="color:var(--red); font-weight:bold;">대기전력 차단</span>'}
+    </div>
+    <div style="padding:6px 0; border-bottom:1px dashed #eee; display:flex; justify-content:space-between;">
+      <span><b>❄️ 에어컨:</b></span> ${h.on ? `<span style="color:var(--amber); font-weight:bold;">운전 중 (${h.temp.toFixed(1)}°C)</span>` : `<span style="color:#aaa;">전원 차단 (${h.temp.toFixed(1)}°C)</span>`}
+    </div>
+    ${noticeBox}
+  `;
+  document.getElementById('modal-class-info').innerHTML = html;
+}
+function closeModal() { activeModalIndex = -1; document.getElementById('class-modal').style.display = 'none'; }
+
+
+
+
+
+
+
+
+// ==== 🔥 솔리드 홀로-매트릭스 엔진 (360도 자유 회전 및 수동개입 피크 반영) 🔥 ====
+let matrixAF = null;
+let pillars = classes.map(() => ({ h: 0, targetH: 0 }));
+
+
+
+
+let isDragging = false, lastMouseX = 0, lastMouseY = 0, camYaw = 0.5, camPitch = 0.4;
+const matrixWrap = document.getElementById('matrix-wrap');
+matrixWrap.addEventListener('mousedown', e => { isDragging=true; lastMouseX=e.clientX; lastMouseY=e.clientY; });
+matrixWrap.addEventListener('mousemove', e => {
+  if (isDragging) { camYaw += (e.clientX-lastMouseX)*0.01; camPitch -= (e.clientY-lastMouseY)*0.005; camPitch=Math.max(0.1,Math.min(1.2,camPitch)); lastMouseX=e.clientX; lastMouseY=e.clientY; }
+});
+window.addEventListener('mouseup', () => isDragging=false); matrixWrap.addEventListener('mouseleave', () => isDragging=false);
+matrixWrap.addEventListener('touchstart', e => { isDragging=true; lastMouseX=e.touches[0].clientX; lastMouseY=e.touches[0].clientY; },{passive:true});
+matrixWrap.addEventListener('touchmove', e => {
+  if (isDragging) { camYaw += (e.touches[0].clientX-lastMouseX)*0.01; camPitch -= (e.touches[0].clientY-lastMouseY)*0.005; camPitch=Math.max(0.1,Math.min(1.2,camPitch)); lastMouseX=e.touches[0].clientX; lastMouseY=e.touches[0].clientY; }
+},{passive:true});
+window.addEventListener('touchend', () => isDragging=false);
+
+
+
+
+function render3DMatrix() {
+  const canvas = document.getElementById('matrix-canvas');
+  if(!canvas) return;
+  if(matrixAF) { cancelAnimationFrame(matrixAF); matrixAF = null; }
+  canvas.width = canvas.offsetWidth || 500; canvas.height = canvas.offsetHeight || 380;
+  const W = canvas.width, H = canvas.height; const ctx = canvas.getContext('2d');
+
+
+
+
+  function loop() {
+    if(!appConfig.visuals) {
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(0,0,W,H); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.fillText('시스템 설정에서 시각 효과가 비활성화되었습니다.', W/2, H/2);
+      matrixAF = requestAnimationFrame(loop); return;
+    }
+
+
+
+
+    ctx.fillStyle = '#050711'; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2 + 50;
+    
+    let totalCurrentP = 0;
+
+
+
+
+    let nodes = classes.map((room, i) => {
+      let x = ((i%7) - 3) * 35, z = (Math.floor(i/7) - 1) * 35;
+      let power = 0;
+      const isMov = currentMoving.includes(room);
+      const hasManual = lights[i].manualOverride || boards[i].manualOverride || hvacs[i].manualOverride || chargers[i].manualOverride;
+
+
+
+
+      if(lights[i].on) power += W_LIGHT*(lights[i].lux/100);
+      if(chargers[i].powerOn) power += (chargers[i].dockedCount>0 ? W_DBOT*(chargers[i].dockedCount/30) : 5);
+      power += (boards[i].state==='on'?W_BOARD:W_BOARD_SB);
+      if(hvacs[i].on) power += ((hvacs[i].temp<=24.5 && !hvacs[i].manualOverride) ? W_HVAC_INV : W_HVAC);
+
+
+
+
+      totalCurrentP += power;
+      const maxP = W_LIGHT + W_DBOT + W_BOARD + W_HVAC;
+      let ratio = power / maxP;
+      
+      let targetH = ratio * 160 + (power > W_BOARD_SB ? 20 : 0);
+      pillars[i].targetH = targetH;
+      pillars[i].h += (pillars[i].targetH - pillars[i].h) * 0.15; 
+      let h = Math.max(1, pillars[i].h);
+
+
+
+
+      let rx = x * Math.cos(camYaw) - z * Math.sin(camYaw);
+      let rz = x * Math.sin(camYaw) + z * Math.cos(camYaw);
+      return { i, room, px: cx + rx, py: cy + rz * camPitch, depth: rz, h, isMov, hasManual, ratio };
+    });
+
+
+
+
+    nodes.sort((a, b) => a.depth - b.depth);
+
+
+
+
+    ctx.save(); ctx.translate(cx, cy); ctx.scale(1, camPitch); ctx.rotate(camYaw);
+    ctx.strokeStyle = 'rgba(0, 200, 200, 0.15)'; ctx.lineWidth = 1;
+    for(let i=-120; i<=120; i+=30) { ctx.beginPath(); ctx.moveTo(-120, i); ctx.lineTo(120, i); ctx.stroke(); ctx.beginPath(); ctx.moveTo(i, -120); ctx.lineTo(i, 120); ctx.stroke(); }
+    ctx.restore();
+
+
+
+
+    nodes.forEach(n => {
+      const pW = 10;
+      if (n.h <= 2) {
+        ctx.fillStyle = `rgba(239, 68, 68, 0.3)`; ctx.strokeStyle = `rgba(239, 68, 68, 0.8)`; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(n.px, n.py, pW*1.2, pW*1.2*camPitch, 0, 0, Math.PI*2); ctx.fill(); ctx.stroke();
+      } else {
+        let cLeft, cRight, cTop;
+        if(n.isMov && n.hasManual) { cLeft='#7e22ce'; cRight='#9333ea'; cTop='#a855f7'; } 
+        else if(totalCurrentP >= PEAK_THRESHOLD && n.ratio > 0.6) { cLeft='#991b1b'; cRight='#dc2626'; cTop='#f87171'; } 
+        else if(n.ratio > 0.6) { cLeft='#b91c1c'; cRight='#ef4444'; cTop='#f87171'; }
+        else if(n.ratio > 0.3) { cLeft='#b45309'; cRight='#f59e0b'; cTop='#fbbf24'; }
+        else { cLeft='#0f766e'; cRight='#14b8a6'; cTop='#2dd4bf'; }
+        
+        ctx.fillStyle = cLeft; ctx.beginPath(); ctx.moveTo(n.px, n.py + pW*camPitch); ctx.lineTo(n.px - pW, n.py); ctx.lineTo(n.px - pW, n.py - n.h); ctx.lineTo(n.px, n.py - n.h + pW*camPitch); ctx.fill();
+        ctx.fillStyle = cRight; ctx.beginPath(); ctx.moveTo(n.px, n.py + pW*camPitch); ctx.lineTo(n.px + pW, n.py); ctx.lineTo(n.px + pW, n.py - n.h); ctx.lineTo(n.px, n.py - n.h + pW*camPitch); ctx.fill();
+        ctx.fillStyle = cTop; ctx.beginPath(); ctx.moveTo(n.px, n.py - n.h + pW*camPitch); ctx.lineTo(n.px + pW, n.py - n.h); ctx.lineTo(n.px, n.py - n.h - pW*camPitch); ctx.lineTo(n.px - pW, n.py - n.h); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 0.5; ctx.stroke();
+      }
+    });
+
+
+
+
+    const leg = document.getElementById('matrix-legend');
+    if(leg && tickCount % 2 === 0) {
+      if(totalCurrentP >= PEAK_THRESHOLD) leg.innerHTML = `🚨 DR 피크 경보: 전력 임계치 초과 <b style="color:#ef4444;">${Math.round(totalCurrentP)}W</b>`;
+      else if(currentMoving.length > 0) leg.innerHTML = `🚨 AI 공급망 차단 활성화: 불필요 전력 원천 차단 중`;
+      else leg.innerHTML = `🟢 3D 이퀄라이저 안정화: 전체 학급 데이터 스캐닝 완료`;
+    }
+    matrixAF = requestAnimationFrame(loop);
+  }
+  loop();
+}
+
+
+
+
+function buildContext(){
+  const avgBat=Math.round(chargers.reduce((s,c)=>s+c.percent,0)/N);
+  return `[ESC BEMS v3.0 실시간] 누적전력 ${totalKwh.toFixed(2)}kWh, 디벗 평균 ${avgBat}%, 현재전력 ${Math.round(totalW)}W.`;
+}
+
+
+
+
+async function processChat(text, histEl) {
+  histEl.innerHTML += `<div class="cmsg muser">${text}</div>`;
+  histEl.scrollTop = histEl.scrollHeight;
+  
+  const loadId = 'typing-' + Date.now();
+  histEl.innerHTML += `<div id="${loadId}" class="chat-loading"><div class="dot-anim"></div><div class="dot-anim"></div><div class="dot-anim"></div></div>`;
+  histEl.scrollTop = histEl.scrollHeight;
+  
+  let reply = "API 응답 대기 중...";
+  
+  // AI 모듈이 정상적으로 로드되었는지 체크
+  if (!window.ai) {
+    reply = " ⚠️  시스템 오류: AI 모듈이 아직 로드되지 않았습니다.";
+  } else {
+    try {
+      // 모델명을 확실하게 존재하는 버전으로 변경
+      const r = await window.ai.models.generateContent({
+        model: 'gemini-3.5-flash', 
+        contents: `${buildContext()}\n[조건: 답변은 가급적 2~3줄 이내로 핵심만 아주 짧고 간결하게 작성할 것. 줄바꿈 최소화.]\n질문: ${text}`
+      });
+      reply = r.text;
+    } catch (e) {
+      // 에러를 개발자 도구에 출력하고 채팅창에도 상세 원인을 띄워주기
+      console.error(" 🚨  챗봇 API 에러 상세:", e);
+      reply = ` ⚠️  API 응답 오류: ${e.message}`;
+    }
+  }
+  
+  document.getElementById(loadId)?.remove();
+  histEl.innerHTML += `<div class="cmsg mai">${reply}</div>`;
+  histEl.scrollTop = histEl.scrollHeight;
+}
+
+
+function initChat(){
+  ['chat-0','chat-1','chat-2','chat-3','chat-4'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.innerHTML=`<div class="chat-title"><span class="ai-badge" style="font-size:10px;">AI</span> 도우미</div>
+      <div class="chat-hist"><div class="cmsg mai">ESC BEMS 시스템입니다. 무엇을 도와드릴까요?</div></div>
+      <div class="chat-in"><input type="text" placeholder="질문 입력..." onkeydown="if(event.key==='Enter')sendInput(this)"><button onclick="sendInput(this.previousElementSibling)">전송</button></div>`;
+  });
+}
+function sendInput(inp){ const t=inp.value.trim(); if(t){ processChat(t, inp.closest('.chatbox').querySelector('.chat-hist')); inp.value='';} }
+
+
+
+
+function initCharts(){
+  Chart.defaults.font.family='Pretendard'; const gc='rgba(0,0,0,.05)';
+  lChart=new Chart(document.getElementById('lightChart'),{type:'line',data:{labels:hLabels,datasets:[{label:'전등(W)',data:lData,borderColor:'#1D9E75',backgroundColor:'rgba(29,158,117,.08)',fill:true,pointRadius:2}]},options:{maintainAspectRatio:false,animation:false,plugins:{legend:{display:false}},scales:{x:{grid:{color:gc}},y:{grid:{color:gc},min:0}}}});
+  hChart=new Chart(document.getElementById('hvacChart'),{type:'bar',data:{labels:hLabels,datasets:[{label:'에어컨(W)',data:hData,backgroundColor:'rgba(52,152,219,.7)'},{label:'온도(°C)',data:tData,type:'line',borderColor:'#e74c3c',yAxisID:'y1'}]},options:{maintainAspectRatio:false,animation:false,scales:{y:{min:0,grid:{color:gc}},y1:{position:'right',min:22,max:30,grid:{drawOnChartArea:false}}}}});
+  bChart=new Chart(document.getElementById('boardChart'),{type:'doughnut',data:{labels:['ON','OFF'],datasets:[{data:[N,0],backgroundColor:['#1D9E75','#e74c3c']}]},options:{maintainAspectRatio:false,cutout:'72%'}});
+  dChart=new Chart(document.getElementById('dbotChart'),{type:'bar',data:{labels:['1학년','2학년','3학년'],datasets:[{label:'배터리(%)',data:[0,0,0],backgroundColor:['#f1c40f','#e67e22','#e74c3c']}]},options:{maintainAspectRatio:false,animation:false,scales:{y:{min:0,max:100}}}});
+}
+
+
+
+
+window.onload=()=>{
+  initCharts(); initChat(); updateWeatherNatural(0); 
+  log('ESC BEMS v3.0 코어 시스템 렌더링 스탠바이.','exec'); addNotif('시스템 정상 부팅 완료','info','✅');
+  applyAutoRules(); accumulatePowerData(); updateUI();
+  setInterval(tickSim, 1000); 
+};
+</script>
+</body>
+</html>
